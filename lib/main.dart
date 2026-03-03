@@ -10,16 +10,54 @@ class MainApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       home: Scaffold(
+        appBar: AppBar(
+          title: Align(
+            alignment: Alignment.centerLeft,
+            child: Text('Birdle'),
+          ),
+        ),
         body: Center(
-          child: Tile('A', HitType.hit),
+          child: GamePage(),
         ),
       ),
     );
   }
 }
 
+
+class GamePage extends StatelessWidget {
+  GamePage({super.key});
+
+  // Instance du jeu — contient la logique métier (game.dart)
+  final Game _game = Game();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            for (var i = 0; i < _game.guesses.length; i++) ...[
+              if (i > 0) const SizedBox(height: 5.0),
+              Row(
+                children: [
+                  for (var j = 0; j < _game.guesses[i].length; j++) ...[
+                    if (j > 0) const SizedBox(width: 5.0),
+                    Tile(_game.guesses[i][j].char, _game.guesses[i][j].type),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
 class Tile extends StatelessWidget {
   const Tile(this.letter, this.hitType, {super.key});
 
