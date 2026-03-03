@@ -1,27 +1,12 @@
 import 'dart:collection';
 import 'dart:math';
 
-const List<String> allLegalGuesses = [...legalWords, ...legalGuesses];
+const int wordLength = 5;
 const defaultNumGuesses = 5;
 
 enum HitType { none, hit, partial, miss, removed }
 
 typedef Letter = ({String char, HitType type});
-
-const legalWords = <String>["aback", "abase", "abate", "abbey", "abbot"];
-
-const legalGuesses = <String>[
-  "aback",
-  "abase",
-  "abate",
-  "abbey",
-  "abbot",
-  "abhor",
-  "abide",
-  "abled",
-  "abode",
-  "abort",
-];
 
 class Game {
   Game({this.numAllowedGuesses = defaultNumGuesses, this.seed}) {
@@ -35,6 +20,28 @@ class Game {
   int? seed;
 
   Word get hiddenWord => _wordToGuess;
+
+  int get guessesMade {
+    return _guesses.where((w) => w.isNotEmpty).length;
+  }
+
+  int get hintLevel {
+    final level = guessesMade;
+    if (level <= 0) return 0;
+    if (level >= wordLength) return wordLength;
+    return level;
+  }
+
+  String get hint {
+    final secret = _wordToGuess.toString();
+    final reveal = hintLevel;
+    final buffer = StringBuffer();
+    for (var i = 0; i < wordLength; i++) {
+      if (i > 0) buffer.write(' ');
+      buffer.write(i < reveal ? secret[i].toUpperCase() : '_');
+    }
+    return buffer.toString();
+  }
 
   UnmodifiableListView<Word> get guesses => UnmodifiableListView(_guesses);
 
@@ -56,7 +63,16 @@ class Game {
     _wordToGuess = seed == null ? Word.random() : Word.fromSeed(seed!);
     _guesses = List.filled(numAllowedGuesses, Word.empty());
   }
+
   Word guess(String guess) {
+    if (didWin || didLose) {
+      throw StateError('Game is already finished.');
+    }
+
+    if (!isLegalGuess(guess)) {
+      throw ArgumentError.value(guess, 'guess', 'Illegal guess');
+    }
+
     final result = matchGuessOnly(guess);
     addGuessToList(result);
     return result;
@@ -73,9 +89,10 @@ class Game {
   }
 
   bool get didLose => guessesRemaining == 0 && !didWin;
-    bool isLegalGuess(String guess) {
+  bool isLegalGuess(String guess) {
     return Word.fromString(guess).isLegalGuess;
   }
+
   Word matchGuessOnly(String guess) {
     // The hidden word will be used by subsequent guesses.
     var hiddenCopy = Word.fromString(_wordToGuess.toString());
@@ -84,6 +101,9 @@ class Game {
 
   void addGuessToList(Word guess) {
     final i = _guesses.indexWhere((word) => word.isEmpty);
+    if (i == -1) {
+      throw StateError('No guesses remaining.');
+    }
     _guesses[i] = guess;
   }
 }
@@ -92,25 +112,34 @@ class Word with IterableMixin<Letter> {
   Word(this._letters);
 
   factory Word.empty() {
-    return Word(List.filled(5, (char: '', type: HitType.none)));
+    return Word(List.filled(wordLength, (char: '', type: HitType.none)));
   }
 
   factory Word.fromString(String guess) {
     var list = guess.toLowerCase().split('');
-    var letters = list
-        .map((String char) => (char: char, type: HitType.none))
-        .toList();
+    var letters =
+        list.map((String char) => (char: char, type: HitType.none)).toList();
     return Word(letters);
   }
 
   factory Word.random() {
-    var rand = Random();
-    var nextWord = legalWords[rand.nextInt(legalWords.length)];
-    return Word.fromString(nextWord);
+    return Word._randomFrom(Random());
   }
 
   factory Word.fromSeed(int seed) {
-    return Word.fromString(legalWords[seed % legalWords.length]);
+    return Word._randomFrom(Random(seed));
+  }
+
+  factory Word._randomFrom(Random rand) {
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz';
+    final letters = List<Letter>.generate(
+      wordLength,
+      (_) {
+        final c = alphabet[rand.nextInt(alphabet.length)];
+        return (char: c, type: HitType.none);
+      },
+    );
+    return Word(letters);
   }
 
   final List<Letter> _letters;
@@ -141,15 +170,15 @@ class Word with IterableMixin<Letter> {
 // Domain specific methods that contain word related logic.
 extension WordUtils on Word {
   bool get isLegalGuess {
-    if (!allLegalGuesses.contains(toString())) {
-      return false;
-    }
-
-    return true;
+    final value = toString();
+    if (value.length != wordLength) return false;
+    return RegExp(r'^[a-z]+$').hasMatch(value);
   }
 
   Word evaluateGuess(Word other) {
-    assert(isLegalGuess);
+    if (!isLegalGuess) {
+      throw ArgumentError.value(toString(), 'guess', 'Illegal guess');
+    }
 
     for (var i = 0; i < length; i++) {
       if (other[i].char == this[i].char) {
@@ -159,7 +188,6 @@ extension WordUtils on Word {
     }
 
     for (var i = 0; i < other.length; i++) {
-
       Letter targetLetter = other[i];
       if (targetLetter.type != HitType.none) continue;
 

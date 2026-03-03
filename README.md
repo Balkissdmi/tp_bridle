@@ -301,6 +301,40 @@ Objectif : ajouter un widget `GuessInput` sous la grille afin que le joueur puis
     - validation dans `_onSubmit()`
     - génération de la grille (nombre de colonnes)
 
+    ## Ajouts / modifications dans ce projet (et pourquoi)
+
+### 1) Suppression des mots prédéfinis dans [game.dart](cci:7://file:///c:/Users/beki/CascadeProjects/tp_widgets/lib/game.dart:0:0-0:0)
+
+**Avant** : le jeu utilisait des listes (`legalWords`, `legalGuesses`) et validait les mots en vérifiant qu’ils appartenaient à ces listes.
+
+**Maintenant** :
+
+- Le mot caché est généré dynamiquement (aléatoire) sur `wordLength` lettres.
+- Un mot est considéré valide si :
+  - il fait exactement `wordLength` caractères
+  - il ne contient que des lettres (`a-z`)
+
+**Pourquoi** :
+
+- Pour éviter un jeu limité à une petite liste “en dur”.
+- Pour simplifier le TP (pas besoin de maintenir/importer un dictionnaire).
+- Pour garder une validation centrée sur le format (5 lettres) plutôt que sur une liste.
+
+### 2) Ajout d’indices progressifs
+
+Le jeu affiche un **indice** qui révèle automatiquement **une lettre de plus** du mot caché après chaque tentative validée.
+
+Exemple :
+
+- Au début : `_ _ _ _ _`
+- Après 1 tentative : `A _ _ _ _`
+- Après 2 tentatives : `A B _ _ _`
+
+**Pourquoi** :
+
+- Pour rendre le jeu plus guidé (surtout en démo/TP).
+- Pour montrer comment l’UI peut dériver un affichage d’un état métier (`guessesMade` → `hint`).
+
 ## Git / GitHub (push)
 
 Ce projet n’est pas encore initialisé en dépôt Git. Pour le publier sur GitHub :

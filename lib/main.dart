@@ -12,66 +12,173 @@ class MainApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+      ),
       home: Scaffold(
         appBar: AppBar(
-          title: Align(
+          title: const Align(
             alignment: Alignment.centerLeft,
             child: Text('Birdle'),
           ),
         ),
-        body: Center(
-          child: GamePage(),
-        ),
+        body: const Center(child: GamePage()),
       ),
     );
   }
 }
 
-class GamePage extends StatelessWidget {
-  GamePage({super.key});
+class GamePage extends StatefulWidget {
+  const GamePage({super.key});
 
+  @override
+  State<GamePage> createState() => _GamePageState();
+}
+
+class _GamePageState extends State<GamePage> {
   // Instance du jeu — contient la logique métier (game.dart)
   final Game _game = Game();
 
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            for (var i = 0; i < _game.guesses.length; i++) ...[
-              if (i > 0) const SizedBox(height: 5.0),
-              Row(
-                children: [
-                  for (var j = 0; j < _game.guesses[i].length; j++) ...[
-                    if (j > 0) const SizedBox(width: 5.0),
-                    Tile(_game.guesses[i][j].char, _game.guesses[i][j].type),
-                  ],
-                ],
-              ),
-            ],
-            const SizedBox(height: 10.0),
-            GuessInput(
-              onSubmitGuess: (String guess) {
-                debugPrint(guess);
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _showEndDialog({required String title}) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(title),
+          content: Text(
+              'Le mot était : ${_game.hiddenWord.toString().toUpperCase()}'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
               },
+              child: const Text('OK'),
             ),
           ],
+        );
+      },
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _game.resetGame();
+    });
+  }
+
+  void _onSubmitGuess(String guess) {
+    try {
+      setState(() {
+        _game.guess(guess);
+      });
+
+      if (_game.didWin) {
+        _showEndDialog(title: 'Bravo !');
+      } else if (_game.didLose) {
+        _showEndDialog(title: 'Perdu');
+      }
+    } on ArgumentError {
+      _showMessage('Mot invalide');
+    } on StateError {
+      _showMessage('La partie est terminée');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Devine le mot',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Tentatives restantes : ${_game.guessesRemaining}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Indice : ${_game.hint}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Column(
+                  children: [
+                    for (var i = 0; i < _game.guesses.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8.0),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (var j = 0; j < _game.guesses[i].length; j++) ...[
+                            if (j > 0) const SizedBox(width: 8.0),
+                            Tile(
+                              _game.guesses[i][j].char,
+                              _game.guesses[i][j].type,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 18.0),
+                GuessInput(
+                  onSubmitGuess: _onSubmitGuess,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class GuessInput extends StatelessWidget {
-  GuessInput({super.key, required this.onSubmitGuess});
+class GuessInput extends StatefulWidget {
+  const GuessInput({super.key, required this.onSubmitGuess});
 
   final void Function(String) onSubmitGuess;
 
+  @override
+  State<GuessInput> createState() => _GuessInputState();
+}
+
+class _GuessInputState extends State<GuessInput> {
   final TextEditingController _textEditingController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _textEditingController.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   void _onSubmit() {
     final texte = _textEditingController.text.trim();
@@ -81,7 +188,7 @@ class GuessInput extends StatelessWidget {
       return;
     }
 
-    onSubmitGuess(texte);
+    widget.onSubmitGuess(texte);
     _textEditingController.clear();
     _focusNode.requestFocus();
   }
@@ -89,29 +196,35 @@ class GuessInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: TextField(
-              maxLength: 5,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(35)),
-                ),
-                hintText: 'Mot de 5 lettres...',
+          child: TextField(
+            maxLength: 5,
+            decoration: const InputDecoration(
+              filled: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(16)),
               ),
-              controller: _textEditingController,
-              autofocus: true,
-              focusNode: _focusNode,
-              onSubmitted: (_) => _onSubmit(),
+              hintText: 'Mot de 5 lettres...',
+              counterText: '',
             ),
+            controller: _textEditingController,
+            autofocus: true,
+            focusNode: _focusNode,
+            textInputAction: TextInputAction.done,
+            textCapitalization: TextCapitalization.characters,
+            onSubmitted: (_) => _onSubmit(),
           ),
         ),
-        IconButton(
-          padding: EdgeInsets.zero,
-          icon: const Icon(Icons.arrow_circle_up),
-          onPressed: _onSubmit,
+        const SizedBox(width: 10),
+        SizedBox(
+          height: 56,
+          child: FilledButton.icon(
+            onPressed: _onSubmit,
+            icon: const Icon(Icons.arrow_upward),
+            label: const Text('OK'),
+          ),
         ),
       ],
     );
@@ -126,22 +239,53 @@ class Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 60,
-      height: 60,
+    final scheme = Theme.of(context).colorScheme;
+
+    final Color bg = switch (hitType) {
+      HitType.hit => scheme.primary,
+      HitType.partial => scheme.tertiary,
+      HitType.miss => scheme.surfaceContainerHighest,
+      HitType.none => scheme.surface,
+      HitType.removed => scheme.surface,
+    };
+
+    final Color fg = switch (hitType) {
+      HitType.hit => scheme.onPrimary,
+      HitType.partial => scheme.onTertiary,
+      HitType.miss => scheme.onSurfaceVariant,
+      HitType.none => scheme.onSurface,
+      HitType.removed => scheme.onSurface,
+    };
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      width: 56,
+      height: 56,
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
-        color: switch (hitType) {
-          HitType.hit => Colors.green,
-          HitType.partial => Colors.yellow,
-          HitType.miss => Colors.grey,
-          _ => Colors.white,
-        },
+        borderRadius: BorderRadius.circular(14),
+        color: bg,
+        border: Border.all(
+          color: hitType == HitType.none
+              ? scheme.outlineVariant
+              : Colors.transparent,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Center(
         child: Text(
           letter.toUpperCase(),
-          style: Theme.of(context).textTheme.titleLarge,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                color: fg,
+              ),
         ),
       ),
     );
