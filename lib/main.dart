@@ -48,44 +48,11 @@ class _GamePageState extends State<GamePage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _showEndDialog({required String title}) async {
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(title),
-          content: Text(
-              'Le mot était : ${_game.hiddenWord.toString().toUpperCase()}'),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-              child: const Text('OK'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (!mounted) return;
-    setState(() {
-      _game.resetGame();
-    });
-  }
-
   void _onSubmitGuess(String guess) {
     try {
       setState(() {
         _game.guess(guess);
       });
-
-      if (_game.didWin) {
-        _showEndDialog(title: 'Bravo !');
-      } else if (_game.didLose) {
-        _showEndDialog(title: 'Perdu');
-      }
     } on ArgumentError {
       _showMessage('Mot invalide');
     } on StateError {
@@ -119,14 +86,6 @@ class _GamePageState extends State<GamePage> {
                         color: scheme.onSurfaceVariant,
                       ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Indice : ${_game.hint}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
                 const SizedBox(height: 16),
                 Column(
                   children: [
@@ -150,7 +109,23 @@ class _GamePageState extends State<GamePage> {
                 const SizedBox(height: 18.0),
                 GuessInput(
                   onSubmitGuess: _onSubmitGuess,
+                  enabled: !_game.isGameOver,
                 ),
+                if (_game.isGameOver)
+                  Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Text(
+                      _game.isWon
+                          ? 'Bravo ! Vous avez trouvé le mot !'
+                          : 'Perdu ! Le mot était : ${_game.targetWord}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: _game.isWon ? Colors.green : Colors.red,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -161,9 +136,11 @@ class _GamePageState extends State<GamePage> {
 }
 
 class GuessInput extends StatefulWidget {
-  const GuessInput({super.key, required this.onSubmitGuess});
+  const GuessInput(
+      {super.key, required this.onSubmitGuess, this.enabled = true});
 
   final void Function(String) onSubmitGuess;
+  final bool enabled;
 
   @override
   State<GuessInput> createState() => _GuessInputState();
@@ -181,6 +158,7 @@ class _GuessInputState extends State<GuessInput> {
   }
 
   void _onSubmit() {
+    if (!widget.enabled) return;
     final texte = _textEditingController.text.trim();
 
     if (texte.length != 5) {
@@ -209,8 +187,9 @@ class _GuessInputState extends State<GuessInput> {
               hintText: 'Mot de 5 lettres...',
               counterText: '',
             ),
+            enabled: widget.enabled,
             controller: _textEditingController,
-            autofocus: true,
+            autofocus: widget.enabled,
             focusNode: _focusNode,
             textInputAction: TextInputAction.done,
             textCapitalization: TextCapitalization.characters,
@@ -221,7 +200,7 @@ class _GuessInputState extends State<GuessInput> {
         SizedBox(
           height: 56,
           child: FilledButton.icon(
-            onPressed: _onSubmit,
+            onPressed: widget.enabled ? _onSubmit : null,
             icon: const Icon(Icons.arrow_upward),
             label: const Text('OK'),
           ),

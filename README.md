@@ -8,6 +8,12 @@ Un `Tile` représente **une case carrée** affichant une lettre, dont la couleur
 - **Gris** : `HitType.miss` (lettre absente)
 - **Blanc** : cas par défaut (`HitType.none`, etc.)
 
+## Captures d’écran
+
+![bravo_tp_state](images/screenchoots/bravo_tp_state.png)
+
+![perdu_tp_state](images/screenchoots/perdu_tp_state.png)
+
 ## Prérequis
 
 - Flutter installé (`flutter --version`)
@@ -301,39 +307,42 @@ Objectif : ajouter un widget `GuessInput` sous la grille afin que le joueur puis
     - validation dans `_onSubmit()`
     - génération de la grille (nombre de colonnes)
 
-    ## Ajouts / modifications dans ce projet (et pourquoi)
+## Travail du TP — StatefulWidget et `setState()` (Birdle jouable)
 
-### 1) Suppression des mots prédéfinis dans [game.dart](cci:7://file:///c:/Users/beki/CascadeProjects/tp_widgets/lib/game.dart:0:0-0:0)
+Objectif : convertir `GamePage` en `StatefulWidget` et appeler `setState()` pour que chaque devinette mette à jour la grille.
 
-**Avant** : le jeu utilisait des listes (`legalWords`, `legalGuesses`) et validait les mots en vérifiant qu’ils appartenaient à ces listes.
+### Pourquoi `GamePage` doit devenir Stateful
 
-**Maintenant** :
+- `GamePage` affiche une **grille** construite depuis `_game.guesses`.
+- Quand on appelle `_game.guess(guess)`, l’état interne du jeu change **en mémoire**.
+- Sans `setState()`, Flutter n’est pas notifié qu’il doit reconstruire : la grille reste figée.
 
-- Le mot caché est généré dynamiquement (aléatoire) sur `wordLength` lettres.
-- Un mot est considéré valide si :
-  - il fait exactement `wordLength` caractères
-  - il ne contient que des lettres (`a-z`)
+### Ce qui a été fait dans le code
 
-**Pourquoi** :
+- `GamePage` a été converti en `StatefulWidget`.
+- `_game.guess(guess)` est appelé **dans** `setState(() { ... })`.
+- Un message de fin de partie est affiché quand `_game.didWin` ou `_game.didLose`.
+- `GuessInput` est désactivé quand la partie est terminée (`enabled: false`).
 
-- Pour éviter un jeu limité à une petite liste “en dur”.
-- Pour simplifier le TP (pas besoin de maintenir/importer un dictionnaire).
-- Pour garder une validation centrée sur le format (5 lettres) plutôt que sur une liste.
+### Questions de réflexion — Réponses
 
-### 2) Ajout d’indices progressifs
+#### 1) Ce widget `Text` conditionnel est-il affiché dans le premier `build()` ? Pourquoi ?
 
-Le jeu affiche un **indice** qui révèle automatiquement **une lettre de plus** du mot caché après chaque tentative validée.
+- **Non**, au premier `build()` la partie vient de commencer : `_game.didWin == false` et `_game.didLose == false`.
+- La condition `if (_game.didWin || _game.didLose)` n’est donc pas satisfaite, Flutter ne crée pas ce widget.
 
-Exemple :
+#### 2) Où ce widget apparaît-il dans l’arbre des widgets (DevTools) ?
 
-- Au début : `_ _ _ _ _`
-- Après 1 tentative : `A _ _ _ _`
-- Après 2 tentatives : `A B _ _ _`
+- Il apparaît **dans la branche de `GamePage`**, à l’intérieur de la `Column` qui contient la grille et l’input.
+- Concrètement : `MaterialApp → Scaffold → body → GamePage → Column → Text` (le `Text` est ajouté après `GuessInput`).
 
-**Pourquoi** :
+#### 3) Comment désactiver `GuessInput` une fois la partie terminée ?
 
-- Pour rendre le jeu plus guidé (surtout en démo/TP).
-- Pour montrer comment l’UI peut dériver un affichage d’un état métier (`guessesMade` → `hint`).
+- Passer un booléen `enabled: !(_game.didWin || _game.didLose)` à `GuessInput`.
+- Dans `GuessInput` :
+  - mettre `TextField(enabled: widget.enabled)`
+  - mettre `FilledButton(onPressed: widget.enabled ? _onSubmit : null)`
+  - ignorer `_onSubmit()` si `enabled == false`
 
 ## Git / GitHub (push)
 

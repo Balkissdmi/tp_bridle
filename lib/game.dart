@@ -1,12 +1,27 @@
 import 'dart:collection';
 import 'dart:math';
 
-const int wordLength = 5;
+const List<String> allLegalGuesses = [...legalWords, ...legalGuesses];
 const defaultNumGuesses = 5;
 
 enum HitType { none, hit, partial, miss, removed }
 
 typedef Letter = ({String char, HitType type});
+
+const legalWords = <String>["aback", "abase", "abate", "abbey", "abbot"];
+
+const legalGuesses = <String>[
+  "aback",
+  "abase",
+  "abate",
+  "abbey",
+  "abbot",
+  "abhor",
+  "abide",
+  "abled",
+  "abode",
+  "abort",
+];
 
 class Game {
   Game({this.numAllowedGuesses = defaultNumGuesses, this.seed}) {
@@ -21,27 +36,9 @@ class Game {
 
   Word get hiddenWord => _wordToGuess;
 
-  int get guessesMade {
-    return _guesses.where((w) => w.isNotEmpty).length;
-  }
-
-  int get hintLevel {
-    final level = guessesMade;
-    if (level <= 0) return 0;
-    if (level >= wordLength) return wordLength;
-    return level;
-  }
-
-  String get hint {
-    final secret = _wordToGuess.toString();
-    final reveal = hintLevel;
-    final buffer = StringBuffer();
-    for (var i = 0; i < wordLength; i++) {
-      if (i > 0) buffer.write(' ');
-      buffer.write(i < reveal ? secret[i].toUpperCase() : '_');
-    }
-    return buffer.toString();
-  }
+  bool get isGameOver => didWin || didLose;
+  bool get isWon => didWin;
+  String get targetWord => _wordToGuess.toString();
 
   UnmodifiableListView<Word> get guesses => UnmodifiableListView(_guesses);
 
@@ -112,7 +109,7 @@ class Word with IterableMixin<Letter> {
   Word(this._letters);
 
   factory Word.empty() {
-    return Word(List.filled(wordLength, (char: '', type: HitType.none)));
+    return Word(List.filled(5, (char: '', type: HitType.none)));
   }
 
   factory Word.fromString(String guess) {
@@ -123,23 +120,13 @@ class Word with IterableMixin<Letter> {
   }
 
   factory Word.random() {
-    return Word._randomFrom(Random());
+    var rand = Random();
+    var nextWord = legalWords[rand.nextInt(legalWords.length)];
+    return Word.fromString(nextWord);
   }
 
   factory Word.fromSeed(int seed) {
-    return Word._randomFrom(Random(seed));
-  }
-
-  factory Word._randomFrom(Random rand) {
-    const alphabet = 'abcdefghijklmnopqrstuvwxyz';
-    final letters = List<Letter>.generate(
-      wordLength,
-      (_) {
-        final c = alphabet[rand.nextInt(alphabet.length)];
-        return (char: c, type: HitType.none);
-      },
-    );
-    return Word(letters);
+    return Word.fromString(legalWords[seed % legalWords.length]);
   }
 
   final List<Letter> _letters;
@@ -170,9 +157,11 @@ class Word with IterableMixin<Letter> {
 // Domain specific methods that contain word related logic.
 extension WordUtils on Word {
   bool get isLegalGuess {
-    final value = toString();
-    if (value.length != wordLength) return false;
-    return RegExp(r'^[a-z]+$').hasMatch(value);
+    if (!allLegalGuesses.contains(toString())) {
+      return false;
+    }
+
+    return true;
   }
 
   Word evaluateGuess(Word other) {
